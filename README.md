@@ -3,69 +3,114 @@
 Predicting home sale prices in Ames, Iowa for the Kaggle competition
 [House Prices - Advanced Regression Techniques](https://www.kaggle.com/c/house-prices-advanced-regression-techniques).
 
+The project covers the full workflow: data cleaning, feature engineering, training and comparing 7 regression models,
+blending the best ones, and serving the final model in a Streamlit web app.
+
+**Result:** a blend of Lasso, Gradient Boosting and SVR with a **10-fold CV RMSE of 0.1061** (on log price),
+which means predictions are typically within about 11% of the real sale price.
+
+---
+
 ## Problem
 
 Each house has 79 features (size, quality, age, neighborhood, garage, basement, and more).
-The goal is to predict the sale price of 1,459 test houses. Submissions are scored on RMSE
-between the log of the predicted and actual price, so the score reflects percentage error.
+The goal is to predict the sale price of 1,459 test houses.
+
+Submissions are scored on **RMSE between the log of the predicted and the log of the actual price**,
+so a 10% miss on a cheap house costs the same as a 10% miss on an expensive one.
 
 ## Approach
 
-1. **Target:** trained on `log(SalePrice)` to fix skew and match the competition metric
-2. **Outliers:** removed two very large houses that were partial sales at low prices
-3. **Missing values:** filled "NA" as "None"/0 where it means the house has no pool, garage, basement, etc.; filled lot frontage with the neighborhood median
-4. **Feature engineering:** total square footage, total bathrooms, house age, quality x size interactions, yes/no flags, ordinal quality scores
-5. **Skew correction:** Box-Cox transform on skewed numeric features (for linear models)
+1. **Target:** trained on `log(SalePrice)` to fix the right skew (1.88 → 0.12) and match the competition metric
+2. **Outliers:** removed two very large houses (Ids 524 and 1299) that were partial sales at low prices
+3. **Missing values:** most "NA" values mean the house has no pool, garage, basement, etc., so they were filled with "None" or 0. LotFrontage was filled with the neighborhood median
+4. **Feature engineering:** total square footage, total bathrooms, house age, quality × size interactions, yes/no flags, and ordinal quality scores
+5. **Skew correction:** Box-Cox transform on 22 skewed numeric features (for the linear models)
 6. **Models:** Lasso, ElasticNet, Ridge, Kernel Ridge, SVR, Gradient Boosting, HistGradientBoosting
 7. **Validation:** 10-fold cross-validation with out-of-fold predictions
-8. **Blending:** non-negative weights fitted on out-of-fold predictions, checked with nested CV
+8. **Blending:** non-negative weights fitted on out-of-fold predictions, checked with a nested CV test
 
-## Results (10-fold CV RMSE on log price)
+## Results
 
-| Model | CV RMSE |
-|---|---|
-| Lasso | 0.1097 |
-| ElasticNet | 0.1098 |
-| SVR | 0.1114 |
-| Ridge | 0.1116 |
-| Gradient Boosting | 0.1118 |
-| HistGradientBoosting | 0.1170 |
-| Kernel Ridge | 0.1180 |
-| **Blend (Lasso 0.43, GradBoost 0.36, SVR 0.21)** | **0.1061** |
+10-fold CV RMSE on log price (lower is better):
 
-Kaggle public leaderboard score: _add yours here after submitting_
+| Model | CV RMSE | Blend weight |
+|---|---|---|
+| Lasso | 0.1097 | 43% |
+| ElasticNet | 0.1098 | 0% |
+| SVR | 0.1114 | 21% |
+| Ridge | 0.1116 | 0% |
+| Gradient Boosting | 0.1118 | 36% |
+| HistGradientBoosting | 0.1170 | 0% |
+| Kernel Ridge | 0.1180 | 0% |
+| **Blend** | **0.1061** | |
+
+Kaggle public leaderboard score: _add your score here_
+
+## Key findings
+
+- **Engineered features were the strongest.** `QualSF` (overall quality × total size) had a correlation of 0.883 with log price, higher than any original column.
+- **Simple linear models beat gradient boosting.** After the log transform, most relationships with price are close to linear, so Lasso was the best single model.
+- **Blending works because models make different mistakes.** ElasticNet's errors were 99.9% correlated with Lasso's, so it added nothing. Gradient Boosting's errors were the most different, so it got a large weight.
+- **Unusual sales are hard to predict.** The biggest errors were family sales and partial sales of new homes. One test house (Id 2550) is a very large partial sale, just like the two removed outliers, so its prediction is probably too high.
+
+## Streamlit app
+
+The app lets you enter a house's details (neighborhood, quality, size, rooms, garage, age) and returns:
+
+- the predicted sale price
+- a likely price range (±11%, based on the CV error)
+- the price per square foot
+- what each of the 3 blended models predicted
 
 ## How to run
 
-1. Download `train.csv` and `test.csv` from the
-   [competition data page](https://www.kaggle.com/c/house-prices-advanced-regression-techniques/data)
-   and put them in the `data/` folder.
+1. Clone the repo:
+   ```bash
+   git clone https://github.com/Ameytillu/house_prices_advanced_regression.git
+   cd house_prices_advanced_regression
+   ```
 2. Install the requirements:
    ```bash
    pip install -r requirements.txt
    ```
-3. Open and run the notebook:
+3. **Run the app** (uses the saved model in `models/`, no data download needed):
    ```bash
-   jupyter notebook house_prices_notebook.ipynb
+   streamlit run app.py
    ```
-   It writes `submission.csv` when it finishes (takes about 2 minutes).
+4. **Re-run the notebook** (optional): download `train.csv` and `test.csv` from the
+   [competition data page](https://www.kaggle.com/c/house-prices-advanced-regression-techniques/data),
+   put them in the `data/` folder, and run `house_prices_notebook.ipynb` from top to bottom.
+   It writes `submission.csv` and saves a fresh model to `models/`.
 
 ## Project structure
 
 ```
-house-prices-regression/
-├── house_prices_notebook.ipynb   # full analysis, explained step by step
-├── data/                         # put Kaggle CSVs here (not tracked by git)
+house_prices_advanced_regression/
+├── house_prices_notebook.ipynb     # full analysis, explained step by step
+├── app.py                          # Streamlit app
+├── features.py                     # prepares new houses the same way as the notebook
+├── models/
+│   └── house_price_model.joblib    # saved models, weights and preprocessing info
+├── data/                           # put the Kaggle CSVs here (not tracked by git)
+├── ML_Fundamentals_Study_Notes.pdf # study notes on the ML concepts and models used
 ├── requirements.txt
 └── README.md
 ```
 
-## What I learned
+## Tech stack
 
-_Write 3-5 points in your own words: what surprised you, what worked, what didn't._
+Python · pandas · NumPy · SciPy · scikit-learn · matplotlib · seaborn · Streamlit · joblib
 
 ## Next steps
 
-- Add LightGBM / XGBoost to the blend
-- Tune hyperparameters with Optuna
-- Try target encoding for Neighborhood
+- Tune hyperparameters with Optuna (a Lasso alpha of about 0.0004 already scores slightly better)
+- Add LightGBM / XGBoost / CatBoost to the blend
+- Move all cleaning inside the cross-validation pipeline for a fully leak-free CV score
+- Try stacking with a meta-model instead of fixed blend weights
+- Deploy the app on Streamlit Community Cloud
+
+## Data
+
+Ames Housing dataset compiled by Dean De Cock, provided through the Kaggle competition.
+The data files are not included in this repo; download them from Kaggle.
