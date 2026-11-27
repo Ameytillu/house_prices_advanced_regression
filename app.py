@@ -44,7 +44,23 @@ if not MODEL_PATH.exists():
              "`models/house_price_model.joblib`.")
     st.stop()
 
-art = load_artifacts()
+try:
+    art = load_artifacts()
+except Exception as e:
+    import platform
+    import numpy, scipy, pandas
+    st.error("Could not load the saved model. This is almost always a library version mismatch "
+             "between the computer that saved the model and this server.")
+    st.code(f"{type(e).__name__}: {e}\n\n"
+            f"Versions on this server:\n"
+            f"  Python       {platform.python_version()}\n"
+            f"  numpy        {numpy.__version__}\n"
+            f"  scipy        {scipy.__version__}\n"
+            f"  pandas       {pandas.__version__}\n"
+            f"  scikit-learn {sklearn.__version__}\n"
+            f"  joblib       {joblib.__version__}")
+    st.stop()
+
 if art["sklearn_version"] != sklearn.__version__:
     st.warning(f"The model was saved with scikit-learn {art['sklearn_version']}, but this app is "
                f"running {sklearn.__version__}. Predictions may be off. Install the same version.")
@@ -86,29 +102,44 @@ with st.form("house_form"):
         garage_area = st.number_input("Garage area (sq ft)", 0, 1500, 480, step=20)
 
     st.subheader("Age & sale")
-    c1, c2, c3, c4 = st.columns(4)
-    year_built = c1.number_input("Year built", 1872, 2010, 1975)
-    year_remod = c2.number_input("Year remodeled (same as built if never)", 1872, 2010, 1975)
-    year_sold = c3.selectbox("Year sold", [2006, 2007, 2008, 2009, 2010], index=4)
-    sale_condition = c4.selectbox("Sale type", list(SALE_OPTIONS))
+    c1, c2, c3 = st.columns(3)
+    year_built = c1.number_input("Year built (a rough guess is fine)", 1872, 2010, 1975)
+    remodeled = c2.radio("Has the house been remodeled?", ["No", "Yes", "Not sure"], horizontal=True)
+    year_remod = c2.number_input("If yes, year remodeled", 1872, 2010, 2000,
+                                 help="Only used if you answered Yes.")
+    year_sold = c3.selectbox("Year sold", [2006, 2007, 2008, 2009, 2010], index=4,
+                             help="The model was trained on sales from 2006 to 2010.")
+    sale_condition = c3.selectbox("Sale type", list(SALE_OPTIONS))
 
     submitted = st.form_submit_button("Predict price", type="primary", use_container_width=True)
 
 # ---------------- Prediction ----------------
 if submitted:
-    problems = []
-    if year_remod < year_built:
-        problems.append("Remodel year can't be before the year built.")
+    # Fix impossible combinations automatically instead of blocking the user
+    notes = []
     if year_built > year_sold:
-        problems.append("The house can't be built after it was sold.")
-    if bsmt_finished > bsmt_total:
-        problems.append("Finished basement area can't be bigger than the total basement area.")
+        year_sold = 2010
+        notes.append("Year sold was set to 2010, since the house was built after the year you picked.")
+    if remodeled == "Yes":
+        if year_remod < year_built:
+            notes.append(f"The remodel year was before the build year, so I treated the house as not remodeled.")
+            year_remod = year_built
+        elif year_remod > year_sold:
+            notes.append(f"The remodel year was after the sale, so I used {year_sold} instead.")
+            year_remod = year_sold
+    else:
+        # "No" or "Not sure": treat as never remodeled (same as the dataset does)
+        year_remod = year_built
+    if bsmt_total == 0:
+        bsmt_finished = 0
+    elif bsmt_finished > bsmt_total:
+        notes.append("Finished basement area was bigger than the total basement, so I set it equal to the total.")
+        bsmt_finished = bsmt_total
     if garage_cars > 0 and garage_area == 0:
-        problems.append("Garage area should be more than 0 if the garage holds cars.")
-    if problems:
-        for p in problems:
-            st.error(p)
-        st.stop()
+        garage_area = 240 * garage_cars
+        notes.append(f"Garage area was 0, so I estimated {garage_area} sq ft (about 240 sq ft per car).")
+    for note in notes:
+        st.info(note)
 
     house = make_house(
         art,
