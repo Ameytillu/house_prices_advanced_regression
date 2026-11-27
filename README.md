@@ -3,11 +3,13 @@
 Predicting home sale prices in Ames, Iowa for the Kaggle competition
 [House Prices - Advanced Regression Techniques](https://www.kaggle.com/c/house-prices-advanced-regression-techniques).
 
+**🔗 Live app: [Try the House Price Predictor](https://housepricesadvancedregression-97jeyfsjb5wmoqzjynf3a4.streamlit.app/)**
+
 The project covers the full workflow: data cleaning, feature engineering, training and comparing 7 regression models,
 blending the best ones, and serving the final model in a Streamlit web app.
 
-**Result:** a blend of Lasso, Gradient Boosting and SVR with a **10-fold CV RMSE of 0.1061** (on log price),
-which means predictions are typically within about 11% of the real sale price.
+**Result:** a blend of Lasso, Gradient Boosting and SVR with a **10-fold CV RMSE of 0.1061** (on log price)
+and a **Kaggle public leaderboard score of 0.12159**.
 
 ---
 
@@ -45,7 +47,9 @@ so a 10% miss on a cheap house costs the same as a 10% miss on an expensive one.
 | Kernel Ridge | 0.1180 | 0% |
 | **Blend** | **0.1061** | |
 
-Kaggle public leaderboard score: _add your score here_
+**Kaggle public leaderboard score: 0.12159**
+
+The leaderboard score is higher than the CV score, which is normal. Part of the gap likely comes from one test house (Id 2550, see below).
 
 ## Key findings
 
@@ -56,12 +60,16 @@ Kaggle public leaderboard score: _add your score here_
 
 ## Streamlit app
 
+**Live:** https://housepricesadvancedregression-97jeyfsjb5wmoqzjynf3a4.streamlit.app/
+
 The app lets you enter a house's details (neighborhood, quality, size, rooms, garage, age) and returns:
 
 - the predicted sale price
 - a likely price range (±11%, based on the CV error)
 - the price per square foot
 - what each of the 3 blended models predicted
+
+If an input doesn't make sense (for example, a remodel year before the build year), the app fixes it automatically and shows a short note instead of an error.
 
 ## How to run
 
@@ -70,11 +78,11 @@ The app lets you enter a house's details (neighborhood, quality, size, rooms, ga
    git clone https://github.com/Ameytillu/house_prices_advanced_regression.git
    cd house_prices_advanced_regression
    ```
-2. Install the requirements:
+2. Install the requirements (Python 3.13). The library versions are pinned to match the saved model:
    ```bash
    pip install -r requirements.txt
    ```
-3. **Run the app** (uses the saved model in `models/`, no data download needed):
+3. **Run the app locally** (uses the saved model in `models/`, no data download needed):
    ```bash
    streamlit run app.py
    ```
@@ -94,7 +102,7 @@ house_prices_advanced_regression/
 │   └── house_price_model.joblib    # saved models, weights and preprocessing info
 ├── data/                           # put the Kaggle CSVs here (not tracked by git)
 ├── ML_Fundamentals_Study_Notes.pdf # study notes on the ML concepts and models used
-├── requirements.txt
+├── requirements.txt                # pinned versions used by the app
 └── README.md
 ```
 
@@ -108,7 +116,7 @@ Python · pandas · NumPy · SciPy · scikit-learn · matplotlib · seaborn · S
 - Add LightGBM / XGBoost / CatBoost to the blend
 - Move all cleaning inside the cross-validation pipeline for a fully leak-free CV score
 - Try stacking with a meta-model instead of fixed blend weights
-- Deploy the app on Streamlit Community Cloud
+- Cap predictions for very large partial sales (like Id 2550)
 
 ## Data
 
