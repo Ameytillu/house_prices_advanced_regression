@@ -1,0 +1,18 @@
+# Kaggle data (download it yourself, see README)
+data/*.csv
+data/*.txt
+submission.csv
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
